@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My TeamPulse data</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1d232b; --muted:#6b7280; --line:#e5e7eb; --accent:#2563eb; --bad:#b91c1c; --ok:#15803d; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1216; --card:#171c22; --text:#e6e9ee; --muted:#9aa3ad; --line:#262d36; --accent:#60a5fa; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:var(--card); border-bottom:1px solid var(--line); gap:8px; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; }
+  nav { display:flex; gap:4px; flex-wrap:wrap; padding:8px 16px; border-bottom:1px solid var(--line); background:var(--card); }
+  nav button { background:none; border:0; padding:8px 12px; color:var(--muted); cursor:pointer; border-radius:6px; }
+  nav button.active { color:var(--accent); background:var(--bg); font-weight:600; }
+  main { padding:16px; max-width:1000px; margin:0 auto; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:12px; }
+  .stat .n { font-size:22px; font-weight:700; }
+  .stat .l { color:var(--muted); font-size:12px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:10px; }
+  th, td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--line); font-size:13px; vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  .wrap { overflow-x:auto; }
+  pre { margin:6px 0 0; padding:8px; background:var(--bg); border-radius:6px; font:12px/1.4 ui-monospace, monospace; white-space:pre-wrap; word-break:break-all; max-height:260px; overflow:auto; }
+  details summary { cursor:pointer; color:var(--accent); font-size:12px; }
+  input, button.primary { font:inherit; padding:8px 10px; border-radius:6px; border:1px solid var(--line); background:var(--card); color:var(--text); }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); cursor:pointer; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; background:var(--line); }
+  .working { background:#dcfce7; color:#14532d; } .on_break { background:#fef3c7; color:#78350f; }
+  .muted { color:var(--muted); font-size:12px; }
+  .shots { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px; }
+  .shots figure { margin:0; background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .shots img { width:100%; display:block; aspect-ratio:16/10; object-fit:cover; background:var(--line); }
+  .shots figcaption { padding:6px 8px; font-size:11px; color:var(--muted); }
+  #login { max-width:340px; margin:70px auto; }
+  #login form { display:flex; flex-direction:column; gap:10px; }
+  .hidden { display:none !important; }
+  .err { color:var(--bad); font-size:13px; }
+</style>
+</head>
+<body>
+
+<div id="login" class="card">
+  <h2 style="margin-top:0">My TeamPulse data</h2>
+  <p class="muted" style="margin-top:0">Sign in with your TeamPulse account to see what the desktop app has sent.</p>
+  <form id="loginForm">
+    <input name="email" type="email" placeholder="Email" required autocomplete="username">
+    <input name="password" type="password" placeholder="Password" required autocomplete="current-password">
+    <button class="primary" type="submit">Sign in</button>
+    <div id="loginMsg" class="err"></div>
+  </form>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <div><h1 id="title">My TeamPulse data</h1><span class="muted" id="updated"></span></div>
+    <button id="logout">Sign out</button>
+  </header>
+  <nav>
+    <button data-tab="overview" class="active">Overview</button>
+    <button data-tab="requests">Data sent by app</button>
+    <button data-tab="events">Activity records</button>
+    <button data-tab="sessions">Sessions</button>
+    <button data-tab="screenshots">Screenshots</button>
+  </nav>
+  <main>
+    <section id="tab-overview"></section>
+    <section id="tab-requests" class="hidden">
+      <p class="muted">Every request the desktop app sent to this server, newest first. Bodies are shown as received. Sign-in passwords are never recorded.</p>
+      <div class="wrap"><table id="reqTable"></table></div>
+    </section>
+    <section id="tab-events" class="hidden">
+      <p class="muted">Each record the app queued and uploaded through <code>/sync/batch</code>.</p>
+      <div class="wrap"><table id="evTable"></table></div>
+    </section>
+    <section id="tab-sessions" class="hidden"><div class="wrap"><table id="sesTable"></table></div></section>
+    <section id="tab-screenshots" class="hidden"><div id="shots" class="shots"></div></section>
+  </main>
+</div>
+
+<script>
+const API = '/api/v1';
+let token = sessionStorage.getItem('tp_me_token');
+let current = 'overview';
+
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtSec = (s) => { s = Number(s) || 0; const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = Math.floor(s%60); return h ? `${h}h ${m}m` : m ? `${m}m ${x}s` : `${x}s`; };
+const fmtTime = (t) => t ? new Date(t).toLocaleString() : '—';
+const pretty = (v) => (typeof v === 'string') ? v : JSON.stringify(v, null, 2);
+
+async function api(path, opts = {}) {
+  const headers = { Accept: 'application/json' };
+  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const res = await fetch(API + path, { method: opts.method || 'GET', headers,
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined });
+  if (res.status === 401) { signOut(); throw new Error('Session expired. Sign in again.'); }
+  const data = (res.headers.get('content-type') || '').includes('json') ? await res.json() : null;
+  if (!res.ok) throw new Error((data && data.error && data.error.message) || `Request failed (${res.status})`);
+  return data && data.data !== undefined ? data.data : data;
+}
+
+function showApp() {
+  $('#login').classList.add('hidden');
+  $('#app').classList.remove('hidden');
+  openTab('overview');
+}
+function signOut() {
+  if (token) api('/auth/logout', { method: 'POST' }).catch(() => {});
+  token = null; sessionStorage.removeItem('tp_me_token');
+  $('#app').classList.add('hidden'); $('#login').classList.remove('hidden');
+}
+
+$('#loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  $('#loginMsg').textContent = '';
+  try {
+    const d = await api('/auth/login', { method: 'POST', body: { email: f.get('email'), password: f.get('password') } });
+    token = d.token; sessionStorage.setItem('tp_me_token', token);
+    e.target.reset(); showApp();
+  } catch (err) { $('#loginMsg').textContent = err.message; }
+});
+$('#logout').addEventListener('click', signOut);
+
+document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.tab)));
+function openTab(name) {
+  current = name;
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('main > section').forEach((s) => s.classList.toggle('hidden', s.id !== 'tab-' + name));
+  load();
+}
+
+const loaders = {
+  overview: loadOverview, requests: loadRequests, events: loadEvents, sessions: loadSessions, screenshots: loadShots,
+};
+async function load() {
+  try {
+    await loaders[current]();
+    $('#updated').textContent = 'Updated ' + new Date().toLocaleTimeString() + ' · refreshes every 10 s';
+  } catch (err) { $('#updated').textContent = err.message; }
+}
+// Keep the page live so newly uploaded data appears without a reload.
+setInterval(() => { if (token && !$('#app').classList.contains('hidden')) load(); }, 10000);
+
+async function loadOverview() {
+  const s = await api('/me/summary');
+  $('#title').textContent = `${s.user.name} (${s.user.email})`;
+  const t = s.today || {};
+  const status = s.session
+    ? `<span class="pill ${esc(s.session.session_status)}">${esc(s.session.session_status.replace('_', ' '))}</span> since ${fmtTime(s.session.session_started_at)}`
+    : '<span class="pill">clocked out</span>';
+  const policy = s.policy_acknowledged ? `Acknowledged (${esc(s.policy_version_id)})` : 'Not acknowledged yet';
+  const devices = s.devices.length ? s.devices.map((d) => {
+    const i = d.info || {};
+    return `<div>${esc(i.hostname || i.device_name || 'Device')} · ${esc(i.platform || '')} · agent ${esc(i.agent_version || '')}
+      <span class="muted">· last seen ${fmtTime(d.last_seen_at)}</span></div>`;
+  }).join('') : '<span class="muted">No device registered yet.</span>';
+  $('#tab-overview').innerHTML = `
+    <div class="card"><div><strong>Status:</strong> ${status}</div>
+      <div style="margin-top:6px"><strong>Tracking policy:</strong> ${policy}</div></div>
+    <h3 style="margin:12px 0 8px">Today's activity <span class="muted">(since midnight UTC)</span></h3>
+    <div class="grid">
+      <div class="card stat"><div class="n">${fmtSec(t.active_seconds)}</div><div class="l">Active</div></div>
+      <div class="card stat"><div class="n">${fmtSec(t.idle_seconds)}</div><div class="l">Idle</div></div>
+      <div class="card stat"><div class="n">${fmtSec(t.away_seconds)}</div><div class="l">Away (locked)</div></div>
+      <div class="card stat"><div class="n">${fmtSec(t.break_seconds)}</div><div class="l">On break</div></div>
+      <div class="card stat"><div class="n">${esc(t.mouse_clicks || 0)}</div><div class="l">Mouse clicks</div></div>
+      <div class="card stat"><div class="n">${esc(t.mouse_moves || 0)}</div><div class="l">Mouse moves</div></div>
+      <div class="card stat"><div class="n">${esc(t.keystrokes || 0)}</div><div class="l">Keystroke counts</div></div>
+      <div class="card stat"><div class="n">${esc(t.app_switches || 0)}</div><div class="l">App switches</div></div>
+    </div>
+    <div class="card"><strong>Devices</strong><div style="margin-top:6px">${devices}</div></div>`;
+}
+
+async function loadRequests() {
+  const rows = await api('/me/requests?limit=200');
+  $('#reqTable').innerHTML = `<tr><th>Time</th><th>Request</th><th>Status</th><th>Body sent</th></tr>` +
+    (rows.length ? '' : '<tr><td colspan="4" class="muted">Nothing received yet. Sign in and clock in on the desktop app.</td></tr>') +
+    rows.map((r) => `<tr>
+      <td>${fmtTime(r.at)}</td>
+      <td><code>${esc(r.method)} ${esc(r.path)}</code></td>
+      <td>${esc(r.status)}</td>
+      <td>${r.body === null || r.body === undefined ? '<span class="muted">none</span>'
+        : `<details><summary>${typeof r.body === 'object' ? Object.keys(r.body).length + ' fields' : 'view'}</summary><pre>${esc(pretty(r.body))}</pre></details>`}</td>
+    </tr>`).join('');
+}
+
+async function loadEvents() {
+  const rows = await api('/me/events?limit=200');
+  $('#evTable').innerHTML = `<tr><th>Recorded</th><th>Kind</th><th>Summary</th><th>Full record</th></tr>` +
+    (rows.length ? '' : '<tr><td colspan="4" class="muted">No records yet.</td></tr>') +
+    rows.map((r) => {
+      const p = r.payload || {};
+      const summary = r.kind === 'activity'
+        ? `${esc(p.foreground_app || '—')} · active ${fmtSec(p.active_seconds)} · idle ${fmtSec(p.idle_seconds)}`
+        : '<span class="muted">—</span>';
+      return `<tr><td>${fmtTime(r.received_at)}</td><td>${esc(r.kind)}</td><td>${summary}</td>
+        <td><details><summary>view</summary><pre>${esc(pretty(p))}</pre></details></td></tr>`;
+    }).join('');
+}
+
+async function loadSessions() {
+  const rows = await api('/me/sessions');
+  $('#sesTable').innerHTML = `<tr><th>Started</th><th>Ended</th><th>Status</th><th>Active</th><th>Idle</th><th>Break</th><th>Clicks</th><th>Keystrokes</th></tr>` +
+    (rows.length ? '' : '<tr><td colspan="8" class="muted">No sessions yet.</td></tr>') +
+    rows.map((r) => {
+      const t = r.totals || {};
+      return `<tr><td>${fmtTime(r.started_at)}</td><td>${fmtTime(r.ended_at)}</td>
+        <td><span class="pill ${esc(r.status)}">${esc(r.status.replace('_', ' '))}</span></td>
+        <td>${fmtSec(t.active_seconds)}</td><td>${fmtSec(t.idle_seconds)}</td><td>${fmtSec(t.break_seconds)}</td>
+        <td>${esc(t.mouse_clicks || 0)}</td><td>${esc(t.keystrokes || 0)}</td></tr>`;
+    }).join('');
+}
+
+async function loadShots() {
+  const shots = await api('/me/screenshots');
+  const box = $('#shots');
+  box.innerHTML = shots.length ? '' : '<p class="muted">No screenshots yet.</p>';
+  for (const s of shots) {
+    const fig = document.createElement('figure');
+    fig.innerHTML = `<img alt="screenshot"><figcaption>${fmtTime(s.captured_at)}<br>${s.width}×${s.height} · ${Math.round(s.size_bytes / 1024)} KB</figcaption>`;
+    box.appendChild(fig);
+    if (fig.dataset.loaded) continue;
+    fig.dataset.loaded = '1';
+    fetch(`${API}/me/screenshots/${encodeURIComponent(s.uuid)}/image`, { headers: { Authorization: 'Bearer ' + token } })
+      .then((r) => r.ok ? r.blob() : Promise.reject())
+      .then((b) => { fig.querySelector('img').src = URL.createObjectURL(b); })
+      .catch(() => {});
+  }
+}
+
+if (token) showApp();
+</script>
+</body>
+</html>

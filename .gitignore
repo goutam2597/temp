@@ -1,0 +1,10 @@
+# Build artifacts / generated files (not covered by teampulse_agent/.gitignore)
+**/windows/flutter/ephemeral/
+
+# Logs and temporary scratch files
+*.log
+tmp_*
+
+# OS / editor files
+.DS_Store
+Thumbs.db

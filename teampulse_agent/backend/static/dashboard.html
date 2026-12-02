@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TeamPulse Dashboard</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1d232b; --muted:#6b7280; --line:#e5e7eb; --accent:#2563eb; --bad:#b91c1c; --ok:#15803d; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1216; --card:#171c22; --text:#e6e9ee; --muted:#9aa3ad; --line:#262d36; --accent:#60a5fa; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:12px 20px; background:var(--card); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  nav { display:flex; gap:4px; flex-wrap:wrap; padding:8px 20px; border-bottom:1px solid var(--line); background:var(--card); }
+  nav button { background:none; border:0; padding:8px 12px; color:var(--muted); cursor:pointer; border-radius:6px; }
+  nav button.active { color:var(--accent); background:var(--bg); font-weight:600; }
+  main { padding:20px; max-width:1100px; margin:0 auto; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  .stat .n { font-size:24px; font-weight:700; }
+  .stat .l { color:var(--muted); font-size:12px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); font-size:13px; }
+  th { color:var(--muted); font-weight:600; }
+  .wrap { overflow-x:auto; }
+  input, select, textarea, button.primary { font:inherit; padding:8px 10px; border-radius:6px; border:1px solid var(--line); background:var(--card); color:var(--text); }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); cursor:pointer; }
+  form.row { display:flex; gap:8px; flex-wrap:wrap; align-items:end; margin-bottom:14px; }
+  form.row label { display:flex; flex-direction:column; font-size:12px; color:var(--muted); gap:4px; }
+  textarea { width:100%; min-height:260px; font-family:ui-monospace, monospace; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; background:var(--line); }
+  .working { background:#dcfce7; color:#14532d; } .on_break { background:#fef3c7; color:#78350f; }
+  .msg { margin:8px 0; font-size:13px; } .err { color:var(--bad); } .ok { color:var(--ok); }
+  .shots { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px; }
+  .shots figure { margin:0; background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .shots img { width:100%; display:block; aspect-ratio:16/10; object-fit:cover; background:var(--line); }
+  .shots figcaption { padding:6px 8px; font-size:11px; color:var(--muted); }
+  #login { max-width:340px; margin:80px auto; }
+  #login form { display:flex; flex-direction:column; gap:10px; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+
+<div id="login" class="card">
+  <h2 style="margin-top:0">TeamPulse admin</h2>
+  <form id="loginForm">
+    <input name="email" type="email" placeholder="Admin email" required autocomplete="username">
+    <input name="password" type="password" placeholder="Password" required autocomplete="current-password">
+    <button class="primary" type="submit">Sign in</button>
+    <div id="loginMsg" class="msg err"></div>
+  </form>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1>TeamPulse</h1>
+    <div><span id="who" style="color:var(--muted);margin-right:12px"></span><button id="logout">Sign out</button></div>
+  </header>
+  <nav>
+    <button data-tab="overview" class="active">Overview</button>
+    <button data-tab="employees">Employees</button>
+    <button data-tab="activity">Activity</button>
+    <button data-tab="screenshots">Screenshots</button>
+    <button data-tab="policy">Policy</button>
+  </nav>
+  <main>
+    <section id="tab-overview"></section>
+    <section id="tab-employees" class="hidden">
+      <form class="row" id="newUser">
+        <label>Name <input name="name" required></label>
+        <label>Email <input name="email" type="email" required></label>
+        <label>Password <input name="password" type="password" minlength="8" required></label>
+        <label>Role
+          <select name="role"><option value="employee">Employee</option><option value="admin">Admin</option></select>
+        </label>
+        <button class="primary" type="submit">Add person</button>
+        <span id="newUserMsg" class="msg"></span>
+      </form>
+      <div class="wrap"><table id="empTable"></table></div>
+    </section>
+    <section id="tab-activity" class="hidden">
+      <form class="row">
+        <label>Window
+          <select id="hours">
+            <option value="24">Last 24 hours</option>
+            <option value="168">Last 7 days</option>
+            <option value="720">Last 30 days</option>
+          </select>
+        </label>
+      </form>
+      <div class="wrap"><table id="actTable"></table></div>
+      <h3>Recent events</h3>
+      <div class="wrap"><table id="evTable"></table></div>
+    </section>
+    <section id="tab-screenshots" class="hidden">
+      <form class="row">
+        <label>Employee
+          <select id="shotUser"><option value="">Everyone</option></select>
+        </label>
+      </form>
+      <div id="shots" class="shots"></div>
+    </section>
+    <section id="tab-policy" class="hidden">
+      <form class="row" id="policyForm" style="flex-direction:column;align-items:stretch">
+        <label>Title <input name="title" required></label>
+        <label>Policy text <textarea name="body" required></textarea></label>
+        <div><button class="primary" type="submit">Publish new version</button> <span id="policyMsg" class="msg"></span></div>
+        <p style="color:var(--muted);font-size:12px;margin:0">Publishing creates a new version, so every employee must acknowledge it again before clocking in.</p>
+      </form>
+    </section>
+  </main>
+</div>
+
+<script>
+const API = '/api/v1';
+let token = sessionStorage.getItem('tp_token');
+let me = null;
+try { me = JSON.parse(sessionStorage.getItem('tp_me') || 'null'); } catch (_) {}
+
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtSec = (s) => { s = Number(s) || 0; const h = Math.floor(s/3600), m = Math.floor(s%3600/60); return h ? `${h}h ${m}m` : `${m}m`; };
+const fmtTime = (t) => t ? new Date(t).toLocaleString() : '—';
+
+async function api(path, opts = {}) {
+  const headers = { Accept: 'application/json' };
+  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const res = await fetch(API + path, { method: opts.method || 'GET', headers,
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined });
+  if (res.status === 401) { signOut(); throw new Error('Your session expired. Sign in again.'); }
+  const isJson = (res.headers.get('content-type') || '').includes('json');
+  const data = isJson ? await res.json() : null;
+  if (!res.ok) throw new Error((data && data.error && data.error.message) || `Request failed (${res.status})`);
+  return data && data.data !== undefined ? data.data : data;
+}
+
+function showApp() {
+  $('#login').classList.add('hidden');
+  $('#app').classList.remove('hidden');
+  $('#who').textContent = me ? `${me.name} (${me.email})` : '';
+  openTab('overview');
+}
+function signOut() {
+  token = null; me = null;
+  sessionStorage.removeItem('tp_token'); sessionStorage.removeItem('tp_me');
+  $('#app').classList.add('hidden'); $('#login').classList.remove('hidden');
+}
+
+$('#loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  $('#loginMsg').textContent = '';
+  try {
+    const d = await api('/auth/login', { method: 'POST', body: { email: f.get('email'), password: f.get('password') } });
+    if (d.employee.role !== 'admin') throw new Error('This account is not an administrator.');
+    token = d.token; me = d.employee;
+    sessionStorage.setItem('tp_token', token); sessionStorage.setItem('tp_me', JSON.stringify(me));
+    e.target.reset(); showApp();
+  } catch (err) { $('#loginMsg').textContent = err.message; }
+});
+$('#logout').addEventListener('click', () => { api('/auth/logout', { method: 'POST' }).catch(() => {}); signOut(); });
+
+document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.tab)));
+function openTab(name) {
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('main > section').forEach((s) => s.classList.toggle('hidden', s.id !== 'tab-' + name));
+  ({ overview: loadOverview, employees: loadEmployees, activity: loadActivity, screenshots: loadShots, policy: loadPolicy })[name]();
+}
+
+async function loadOverview() {
+  const o = await api('/admin/overview');
+  const stats = [['employees','Employees'],['working_now','Working now'],['on_break_now','On break now'],['devices','Devices'],['screenshots','Screenshots'],['events','Events']];
+  $('#tab-overview').innerHTML = '<div class="grid">' + stats.map(([k, l]) =>
+    `<div class="card stat"><div class="n">${esc(o[k])}</div><div class="l">${l}</div></div>`).join('') + '</div>';
+}
+
+async function loadEmployees() {
+  const rows = await api('/admin/employees');
+  $('#empTable').innerHTML = `<tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Devices</th><th>Last seen</th></tr>` +
+    rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.email)}</td><td>${esc(r.role)}</td>
+      <td>${r.session_status ? `<span class="pill ${esc(r.session_status)}">${esc(r.session_status.replace('_',' '))}</span>` : '<span class="pill">clocked out</span>'}</td>
+      <td>${esc(r.device_count)}</td><td>${fmtTime(r.last_seen_at)}</td></tr>`).join('');
+}
+
+$('#newUser').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  $('#newUserMsg').className = 'msg';
+  try {
+    await api('/admin/users', { method: 'POST', body: Object.fromEntries(f) });
+    $('#newUserMsg').textContent = 'Added.'; $('#newUserMsg').classList.add('ok');
+    e.target.reset(); loadEmployees();
+  } catch (err) { $('#newUserMsg').textContent = err.message; $('#newUserMsg').classList.add('err'); }
+});
+
+async function loadActivity() {
+  const hours = $('#hours').value;
+  const rows = await api(`/admin/activity?hours=${hours}`);
+  $('#actTable').innerHTML = `<tr><th>Employee</th><th>Active</th><th>Idle</th><th>Away</th><th>Break</th><th>Clicks</th><th>Keystrokes</th></tr>` +
+    rows.map((r) => `<tr><td>${esc(r.name)} <span style="color:var(--muted)">${esc(r.email)}</span></td>
+      <td>${fmtSec(r.active_seconds)}</td><td>${fmtSec(r.idle_seconds)}</td><td>${fmtSec(r.away_seconds)}</td>
+      <td>${fmtSec(r.break_seconds)}</td><td>${esc(r.mouse_clicks)}</td><td>${esc(r.keystrokes)}</td></tr>`).join('');
+  const ev = await api('/admin/events?limit=30');
+  $('#evTable').innerHTML = `<tr><th>When</th><th>Employee</th><th>Kind</th><th>Details</th></tr>` +
+    ev.map((e) => `<tr><td>${fmtTime(e.received_at)}</td><td>${esc(e.email)}</td><td>${esc(e.kind)}</td>
+      <td style="color:var(--muted)">${esc(e.kind === 'activity' ? `${e.payload.foreground_app || '—'} · active ${fmtSec(e.payload.active_seconds)}` : '')}</td></tr>`).join('');
+}
+$('#hours').addEventListener('change', loadActivity);
+
+async function loadShots() {
+  const sel = $('#shotUser');
+  if (sel.options.length === 1) {
+    const emps = await api('/admin/employees');
+    sel.innerHTML = '<option value="">Everyone</option>' + emps.filter((e) => e.role === 'employee')
+      .map((e) => `<option value="${e.id}">${esc(e.name)}</option>`).join('');
+  }
+  const q = sel.value ? `?user_id=${encodeURIComponent(sel.value)}` : '';
+  const shots = await api('/admin/screenshots' + q);
+  const box = $('#shots');
+  box.innerHTML = shots.length ? '' : '<p style="color:var(--muted)">No screenshots yet.</p>';
+  for (const s of shots) {
+    const fig = document.createElement('figure');
+    fig.innerHTML = `<img alt="screenshot"><figcaption>${esc(s.email)}<br>${fmtTime(s.captured_at)}</figcaption>`;
+    box.appendChild(fig);
+    // Images need the bearer token, so fetch them and show a blob URL.
+    fetch(`${API}/admin/screenshots/${encodeURIComponent(s.uuid)}/image`, { headers: { Authorization: 'Bearer ' + token } })
+      .then((r) => r.ok ? r.blob() : Promise.reject())
+      .then((b) => { fig.querySelector('img').src = URL.createObjectURL(b); })
+      .catch(() => {});
+  }
+}
+$('#shotUser').addEventListener('change', loadShots);
+
+async function loadPolicy() {
+  const p = await api('/tracking-policy');
+  const f = $('#policyForm');
+  f.title.value = p.title || 'Tracking policy';
+  f.body.value = p.body || '';
+  f.dataset.version = p.policy_version_id;
+  $('#policyMsg').textContent = 'Current version: ' + p.policy_version_id;
+}
+$('#policyForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  try {
+    const d = await api('/admin/policy', { method: 'PUT', body: { title: f.get('title'), body: f.get('body') } });
+    $('#policyMsg').textContent = 'Published ' + d.policy_version_id;
+  } catch (err) { $('#policyMsg').textContent = err.message; }
+});
+
+// Refresh the open tab every 10 seconds so new data from the app appears without a reload.
+setInterval(() => {
+  if (!token || $('#app').classList.contains('hidden')) return;
+  const active = document.querySelector('nav button.active');
+  if (active) openTab(active.dataset.tab);
+}, 10000);
+
+if (token) showApp();
+</script>
+</body>
+</html>

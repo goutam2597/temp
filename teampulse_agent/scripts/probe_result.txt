@@ -1,0 +1,67 @@
+﻿Server: https://teampulse.kreativdev.com
+POST /auth/login -> 200
+  {"data":{"token":"<hidden>","token_type":"Bearer","abilities":["user"],"expires_at":"2026-11-30T00:28:17+00:00","employee":{"id":7,"employee_code":"EMP-04","full_name":"Goutam","email":"goutam@kreativdev.com","designation":null,"department":null,"teams":[],"employment_status":"active","work_arrangement":"office","timezone":"Asia\/Dhaka","roles":["employee"],"is_demo":false}}}
+
+GET /me -> 404
+  
+
+GET /users/me -> 404
+  
+
+GET /auth/me -> 200
+  {"data":{"employee":{"id":7,"employee_code":"EMP-04","full_name":"Goutam","email":"goutam@kreativdev.com","designation":null,"department":null,"teams":[],"manager":null,"employment_status":"active","work_arrangement":"office","timezone":"Asia\/Dhaka","roles":["employee"],"is_demo":false},"token":{"abilities":["user"],"expires_at":"2026-11-30T00:28:17+00:00"},"tracking_policy":{"version_id":3,"version":3,"acknowledged":true},"server_time":"2026-11-29T12:28:19+00:00"}}
+
+GET /profile -> 404
+  
+
+GET /employees/me -> 404
+  
+
+GET /me/summary -> 404
+  
+
+GET /tasks -> 200
+  {"data":[],"links":{"first":"https:\/\/teampulse.kreativdev.com\/api\/v1\/tasks?page=1","last":"https:\/\/teampulse.kreativdev.com\/api\/v1\/tasks?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"<hidden>","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"https:\/\/teampulse.kreativdev.com\/api\/v1\/tasks","per_page":50,"to":null,"total":0}}
+
+GET /me/tasks -> 404
+  
+
+GET /admin/tasks -> 404
+  
+
+GET /projects -> 200
+  {"data":[],"links":{"first":"https:\/\/teampulse.kreativdev.com\/api\/v1\/projects?page=1","last":"https:\/\/teampulse.kreativdev.com\/api\/v1\/projects?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"<hidden>","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"https:\/\/teampulse.kreativdev.com\/api\/v1\/projects","per_page":50,"to":null,"total":0}}
+
+GET /devices/config -> 403
+  
+
+GET /devices/permissions -> 405
+  
+
+GET /tracking-policy -> 200
+  {"data":{"policy":{"id":3,"policy":"Default monitoring policy","version":3,"published_at":"2026-11-21T08:18:56+00:00","requires_acknowledgment":true,"disclosure_text":"While you are clocked in to a TeamPulse work session, the TeamPulse desktop agent records:\n- work-session start\/stop\/pause\/break times and device connectivity (heartbeats);\n- per-minute COUNTS of keyboard, mouse and scroll interactions (never the keys you type, passwords, clipboard or message content);\n- the name of the foreground application and, for browsers, the website domain only (no page contents, no full URLs);\n- screenshots at random moments, about as many per hour as configured (sensitive applications are excluded); the agent shows you a brief notice each time one is taken;\n- your device location at the configured interval, only if you grant OS location permission.\nNothing is collected outside an active work session. No microphone, webcam or hidden recording is used.\nYou can review your own records, request corrections and dispute data from your TeamPulse dashboard.","settings":{"enabled":true,"heartbeat_interval_seconds":30,"activity_interval_seconds":60,"idle_threshold_seconds":300,"offline_after_seconds":180,"only_during_work_sessions":true,"tracking_window":{"start":null,"end":null},"collect_keyboard_counts":true,"collect_mouse_counts":true,"applications":{"enabled":true,"excluded_identifiers":["com.1password.1password","com.apple.keychainaccess","1password.exe","credentialuibroker.exe"]} ...(truncated)
+
+GET /work-sessions/current -> 403
+  
+
+GET /break-types -> 404
+  
+
+GET /breaks/types -> 404
+  
+
+Route existence check (GET on action routes; 405 = route exists, 404 = missing):
+  /work-sessions/{id}/pause -> 405
+  /work-sessions/{id}/resume -> 405
+  /work-sessions/{id}/break -> 405
+  /work-sessions/{id}/breaks -> 404
+  /work-sessions/{id}/break/start -> 404
+  /work-sessions/{id}/break/end -> 404
+  /work-sessions/{id}/start-break -> 404
+  /work-sessions/{id}/end-break -> 404
+  /work-sessions/{id}/end -> 404
+  /work-sessions/{id}/stop -> 405
+  /work-sessions/{id}/clock-out -> 404
+  /work-sessions/{id}/task -> 404
+  https://teampulse.kreativdev.com/openapi.json -> no
+  https://teampulse.kreativdev.com/docs -> no
